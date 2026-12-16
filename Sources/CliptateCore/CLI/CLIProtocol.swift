@@ -71,6 +71,7 @@ public struct CLIRequest: Codable, Sendable {
   public var bookmark: Data?
   public var model: String?
   public var language: String?
+  public var cohereMode: CohereTranscriptMode?
   public var useDictionary: Bool
   public var download: Bool
   public var entries: [String]
@@ -80,7 +81,7 @@ public struct CLIRequest: Codable, Sendable {
 
   public init(
     operation: CLIOperation, bookmark: Data? = nil, model: String? = nil,
-    language: String? = nil, useDictionary: Bool = true, download: Bool = false,
+    language: String? = nil, cohereMode: CohereTranscriptMode? = nil, useDictionary: Bool = true, download: Bool = false,
     entries: [String] = [], tts: CLITTSParameters? = nil, outputBookmark: Data? = nil,
     history: CLIHistoryQuery? = nil
   ) {
@@ -88,6 +89,7 @@ public struct CLIRequest: Codable, Sendable {
     self.bookmark = bookmark
     self.model = model
     self.language = language
+    self.cohereMode = cohereMode
     self.useDictionary = useDictionary
     self.download = download
     self.entries = entries
@@ -134,7 +136,9 @@ public struct CLISegment: Codable, Sendable, Equatable {
   public let start: Double
   public let end: Double
   public let speakerId: Int?
-  public init(id: String, text: String, start: Double, end: Double, speakerId: Int?) {
+  public let words: [WordTiming]?
+  public init(id: String, text: String, start: Double, end: Double, speakerId: Int?, words: [WordTiming]? = nil) {
+    self.words = words
     self.id = id
     self.text = text
     self.start = start

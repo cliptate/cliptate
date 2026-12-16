@@ -5,6 +5,12 @@ struct BatchTranscriptionPlan: Sendable {
   let vad: any VADProvider
   let asr: any ASRChunkProvider
   let align: (any AlignChunkProvider)?
+
+  func settingMode(_ mode: CohereTranscriptMode) -> Self {
+    guard var session = asr as? Cohere2Session else { return self }
+    session.mode = mode
+    return Self(vad: vad, asr: session, align: nil)
+  }
 }
 
 /// Creates the correct VAD, ASR, Align, and Streaming providers
@@ -43,6 +49,7 @@ enum TranscriptionPipelineFactory {
     transcriber: any Transcriber,
     dictionaryContext: String? = nil
   ) -> any ASRChunkProvider {
+    if let cohere = transcriber as? Cohere2Transcriber { return Cohere2Session(engine: cohere) }
     if let qwen3 = transcriber as? Qwen3ASRTranscriber {
       return Qwen3ASRChunkProvider(transcriber: qwen3, dictionaryContext: dictionaryContext)
     }
@@ -104,7 +111,8 @@ enum TranscriptionPipelineFactory {
     type: TranscriberType,
     transcriber: any Transcriber,
     streamingModule: StreamingAudioCaptureModule,
-    vadModel: ModelVariant
+    vadModel: ModelVariant,
+    cohereMode: CohereTranscriptMode = .verbatim
   ) throws -> any StreamingTranscriptionProvider {
     let vad = makeStreamingVADProvider(vadModel: vadModel)
 
@@ -141,6 +149,10 @@ enum TranscriptionPipelineFactory {
       }
       engine = nemotron
     case .cohere:
+      if let model = transcriber as? Cohere2Transcriber {
+        engine = Cohere2Session(engine: model, mode: cohereMode)
+        break
+      }
       guard let cohere = transcriber as? CohereTranscribeASRTranscriber else {
         throw TranscriptionPipelineError.transcirberTypeMismatch(
           expected: "CohereTranscribeASRTranscriber",

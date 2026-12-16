@@ -1,6 +1,96 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Recommended for file transcription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Recommended for file transcription" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "推荐用于文件转录" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ファイルの文字起こしにおすすめ" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "파일 전사에 권장" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Empfohlen für die Transkription von Dateien" } }
+      }
+    },
+    "Recommended for live dictation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Recommended for live dictation" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "推荐用于实时听写" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "リアルタイム音声入力におすすめ" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "실시간 받아쓰기에 권장" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Empfohlen für Live-Diktate" } }
+      }
+    },
+    "Transcribe in 14 languages with automatic language detection and word timestamps.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Transcribe in 14 languages with automatic language detection and word timestamps." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "支持 14 种语言、自动语言检测和词级时间戳。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "14 言語に対応し、言語の自動検出と単語ごとのタイムスタンプを利用できます。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "14개 언어 전사와 자동 언어 감지, 단어별 타임스탬프를 지원합니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Transkription in 14 Sprachen mit automatischer Spracherkennung und Zeitstempeln pro Wort." } }
+      }
+    },
+    "Cohere Transcribe for multilingual dictation and file transcription.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Cohere Transcribe for multilingual dictation and file transcription." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "用 Cohere Transcribe 进行多语言听写和文件转录。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "Cohere Transcribe で多言語の音声入力とファイルの文字起こしができます。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "Cohere Transcribe로 다국어 받아쓰기와 파일 전사를 지원합니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Mehrsprachiges Diktieren und Transkribieren von Dateien mit Cohere Transcribe." } }
+      }
+    },
+    "--transcript-mode requires Cohere Transcribe 2.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "--transcript-mode requires Cohere Transcribe 2." } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "--transcript-mode 仅适用于 Cohere Transcribe 2。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "--transcript-mode には Cohere Transcribe 2 が必要です。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "--transcript-mode에는 Cohere Transcribe 2가 필요합니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "--transcript-mode erfordert Cohere Transcribe 2." } }
+      }
+    },
+    "Word timestamps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Word timestamps" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "词级时间戳" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "単語ごとのタイムスタンプ" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "단어별 타임스탬프" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Zeitstempel pro Wort" } }
+      }
+    },
+    "Verbatim": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Verbatim" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "逐字转录" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "逐語録" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "그대로 전사" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Wortgetreu" } }
+      }
+    },
+    "Clean speech": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Clean speech" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "整理口语" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "ケバ取り" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "군더더기 제거" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Bereinigt" } }
+      }
+    },
+    "Transcript mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Transcript mode" } },
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "转录模式" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "文字起こしモード" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "전사 모드" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Transkriptionsmodus" } }
+      }
+    },
     "Transcript corrected and delivered via AI.": {
       "extractionState": "manual",
       "localizations": {

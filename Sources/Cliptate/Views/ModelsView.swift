@@ -193,6 +193,10 @@ struct ModelsView: View {
               asrSelectionHeader
                 .padding(.bottom, 2)
 
+              if config.modelVariant.isCohereTranscribe2Model {
+                CohereModePicker(mode: $config.cohereMode)
+              }
+
               asrProviderPicker
                 .padding(.bottom, 2)
 
@@ -1848,6 +1852,12 @@ private struct CompactModelRowView: View {
             Text(model.displayName)
               .font(.system(size: 15, weight: .semibold))
             CompactStatusBadge(title: presentation.status, color: statusColor)
+          }
+
+          if model == .cohereTranscribe2Nano8bit {
+            Text("Recommended for live dictation").font(.caption).foregroundStyle(.secondary)
+          } else if model == .cohereTranscribe2_8bit {
+            Text("Recommended for file transcription").font(.caption).foregroundStyle(.secondary)
           }
 
           HStack(spacing: 6) {

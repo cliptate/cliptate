@@ -77,6 +77,7 @@ public final class VoiceTranscriber: ObservableObject {
   private var currentModel: ModelVariant = .parakeetV3
   private var currentLanguage: Language = .english
   private var currentVADModel: ModelVariant = .sileroVAD
+  private var currentCohereMode: CohereTranscriptMode = .verbatim
   private var currentDictionaryEntries: [String] = []
   private var sessionAllowsRawDelivery: Bool?
   private var activeASRLease: ASRModelLease?
@@ -195,6 +196,7 @@ public final class VoiceTranscriber: ObservableObject {
       currentModel = model
       currentLanguage = language
       currentVADModel = AppConfiguration.shared.vadModelVariant
+      currentCohereMode = AppConfiguration.shared.cohereMode
       currentDictionaryEntries = AppConfiguration.shared.voiceToTextCustomDictionary
       lastTranscriptText = ""
       streamingModule.reset()
@@ -451,7 +453,7 @@ public final class VoiceTranscriber: ObservableObject {
           vadModel: currentVADModel,
           alignModel: AppConfiguration.shared.alignModelVariant,
           language: currentLanguage,
-          dictionaryEntries: currentDictionaryEntries
+          dictionaryEntries: currentDictionaryEntries, cohereMode: currentCohereMode
         ),
         modelProgressHandler: { [weak self] progress in
           Task { @MainActor [weak self] in
@@ -510,7 +512,7 @@ public final class VoiceTranscriber: ObservableObject {
           vadModel: currentVADModel,
           alignModel: AppConfiguration.shared.alignModelVariant,
           language: currentLanguage,
-          dictionaryEntries: currentDictionaryEntries
+          dictionaryEntries: currentDictionaryEntries, cohereMode: currentCohereMode
         ),
         modelProgressHandler: { [weak self] progress in
           Task { @MainActor [weak self] in
@@ -661,7 +663,7 @@ public final class VoiceTranscriber: ObservableObject {
       type: type,
       transcriber: transcriber,
       streamingModule: streamingModule,
-      vadModel: currentVADModel
+      vadModel: currentVADModel, cohereMode: currentCohereMode
     )
   }
 

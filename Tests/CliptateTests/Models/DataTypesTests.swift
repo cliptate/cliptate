@@ -73,6 +73,16 @@ struct TranscriberTypeSelectabilityTests {
     func cohereSelectable() throws {
         let cohere = try #require(TranscriberType(rawValue: "cohere"))
         let expectedModels = Set([
+            "cohere-transcribe-2.0-8bit",
+            "cohere-transcribe-2.0-4bit",
+            "cohere-transcribe-2.0-5bit",
+            "cohere-transcribe-2.0-6bit",
+            "cohere-transcribe-2.0-bf16",
+            "cohere-transcribe-2.0-nano-8bit",
+            "cohere-transcribe-2.0-nano-4bit",
+            "cohere-transcribe-2.0-nano-5bit",
+            "cohere-transcribe-2.0-nano-6bit",
+            "cohere-transcribe-2.0-nano-bf16",
             "cohere-transcribe-03-2026-mlx-fp16",
             "cohere-transcribe-03-2026-mlx-8bit",
             "cohere-transcribe-03-2026-mlx-4bit",
@@ -82,6 +92,13 @@ struct TranscriberTypeSelectabilityTests {
         #expect(TranscriberType.selectableCases.contains(cohere))
         #expect(Set(cohere.supportedModels.map(\.rawValue)) == expectedModels)
 
+        for model in cohere.supportedModels.prefix(10) {
+            #expect(model.provider == .cohere)
+            #expect(model.huggingFaceRepoId == "nativ-community/\(model.rawValue)")
+            #expect(model.supportedLanguages.count == 15)
+            #expect(model.supportedLanguages.contains(.auto))
+            #expect(model.downloadBackend == .cohereASR)
+        }
         let defaultModel = try #require(cohere.supportedModels.first)
         let transcriber = cohere.createTranscriber(model: defaultModel)
         #expect(String(describing: type(of: transcriber)).contains("Cohere"))

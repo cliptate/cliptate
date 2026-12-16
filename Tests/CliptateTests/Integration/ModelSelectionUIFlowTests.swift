@@ -72,6 +72,16 @@ struct ModelSelectionUIFlowTests {
     let cohereType = try #require(TranscriberType(rawValue: "cohere"))
     let cohereProvider = try #require(ModelsView.ASRProvider(rawValue: "cohere"))
     let expectedModels = [
+      "cohere-transcribe-2.0-8bit",
+      "cohere-transcribe-2.0-4bit",
+      "cohere-transcribe-2.0-5bit",
+      "cohere-transcribe-2.0-6bit",
+      "cohere-transcribe-2.0-bf16",
+      "cohere-transcribe-2.0-nano-8bit",
+      "cohere-transcribe-2.0-nano-4bit",
+      "cohere-transcribe-2.0-nano-5bit",
+      "cohere-transcribe-2.0-nano-6bit",
+      "cohere-transcribe-2.0-nano-bf16",
       "cohere-transcribe-03-2026-mlx-fp16",
       "cohere-transcribe-03-2026-mlx-8bit",
       "cohere-transcribe-03-2026-mlx-4bit",

@@ -58,6 +58,11 @@ struct BatchASRTranscriptionPipeline: Sendable {
       )
       guard !chunkSamples.isEmpty else { continue }
 
+      try Task.checkCancellation()
+      if let cohere = asr as? Cohere2Session {
+        finalSegments += try cohere.segments(chunkSamples, language: language, range: segment)
+        continue
+      }
       let text = try await asr.transcribe(samples: chunkSamples, language: language)
         .trimmingCharacters(in: .whitespacesAndNewlines)
       guard !text.isEmpty else { continue }

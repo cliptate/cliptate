@@ -131,7 +131,7 @@ struct CliptateCommand {
                 CLIRequest(
                   operation: .transcribe, bookmark: bookmark,
                   model: options.model, language: options.language,
-                  useDictionary: options.useDictionary, download: options.download))
+                  cohereMode: options.cohereMode, useDictionary: options.useDictionary, download: options.download))
               guard let transcript = event.transcript else { throw CLIChannel.protocolError() }
               result = transcript
               result.file = url.path
@@ -343,6 +343,7 @@ struct CliptateCommand {
             --output-dir <dir>     Create directory and save one result file per input
             --overwrite            Allow replacing existing output files (never input files)
             --model <model ID>     Override ASR model for this run; default: app setting
+            --transcript-mode <mode>  Cohere Transcribe 2: verbatim or clean
             --language <code>      Override language for this run; default: app setting
             --no-dictionary        Skip the app's recognition dictionary for this run
             --download             Allow downloading missing ASR, VAD, and alignment models

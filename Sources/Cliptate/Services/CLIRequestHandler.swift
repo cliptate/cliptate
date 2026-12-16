@@ -127,6 +127,9 @@ final class CLIRequestHandler {
         throw CLIError(
           String(format: String(localized: "Unsupported ASR model: %@."), model.rawValue))
       }
+      if request.cohereMode != nil && !model.isCohereTranscribe2Model {
+        throw CLIError(String(localized: "--transcript-mode requires Cohere Transcribe 2."))
+      }
       let language: Language
       if let code = request.language {
         guard let value = Language(rawValue: code) else {
@@ -158,8 +161,9 @@ final class CLIRequestHandler {
       let batch = BatchTranscriptionRequest(
         sourceURL: url, workflow: .fileTranscription,
         transcriberType: type, asrModel: model, vadModel: config.vadModelVariant,
-        alignModel: config.alignModelVariant, language: language,
-        dictionaryEntries: request.useDictionary ? config.voiceToTextCustomDictionary : [])
+        alignModel: model.isCohereTranscribe2Model ? nil : config.alignModelVariant, language: language,
+        dictionaryEntries: request.useDictionary ? config.voiceToTextCustomDictionary : [],
+        cohereMode: request.cohereMode ?? config.cohereMode)
       // Capture all defaults before suspending, so GUI changes affect subsequent commands only.
       var required = [batch.asrModel, batch.vadModel]
       if let aligner = batch.alignModel { required.append(aligner) }
@@ -175,7 +179,8 @@ final class CLIRequestHandler {
         duration: output.result.totalDuration,
         segments: output.result.segments.map {
           CLISegment(
-            id: $0.id, text: $0.text, start: $0.startTime, end: $0.endTime, speakerId: $0.speakerId)
+            id: $0.id, text: $0.text, start: $0.startTime, end: $0.endTime, speakerId: $0.speakerId,
+            words: model.isCohereTranscribe2Model ? $0.words : nil)
         })
       return CLIEvent(.result, transcript: result)
     }

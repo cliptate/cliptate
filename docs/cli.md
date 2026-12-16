@@ -290,3 +290,18 @@ Progress and errors go to stderr. Exit codes match transcription. The app writes
 WAV into a private CLI staging directory passed by bookmark; the CLI publishes it
 atomically after success and removes staging files. Audio is not carried in JSON
 frames, so generated audio can exceed the transport's 16 MiB frame limit.
+
+### Cohere Transcribe 2
+
+Use the full 8-bit model for files or the smaller Nano checkpoint for dictation.
+The model IDs start with `cohere-transcribe-2.0-` or `cohere-transcribe-2.0-nano-`
+and end in `4bit`, `5bit`, `6bit`, `8bit`, or `bf16`.
+
+```sh
+cliptate transcribe recording.wav --model cohere-transcribe-2.0-8bit --language auto --transcript-mode clean --format json --download
+```
+
+The optional `--transcript-mode` overrides the app setting for this request.
+Use `verbatim` to retain speech disfluencies or `clean` to remove them.
+JSON segments include native `words` with `word`, `startTime`, and `endTime` in seconds.
+The model supplies its own alignment, so no separate aligner download is needed.

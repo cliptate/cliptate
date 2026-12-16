@@ -167,6 +167,7 @@ final class AppConfiguration: ObservableObject {
   }
 
   // 转写相关
+  @Published var cohereMode: CohereTranscriptMode = .verbatim
   @Published var transcriberType: TranscriberType {
     didSet {
       guard transcriberType != oldValue else { return }
@@ -498,7 +499,7 @@ extension AppConfiguration {
     } else if transcriberType == .qwen3, !modelVariant.isQwen3ASRModel {
       modelVariant = .qwen3ASR
     } else if transcriberType == .cohere, !modelVariant.isCohereTranscribeModel {
-      modelVariant = .cohereTranscribe03FP16
+      modelVariant = .cohereTranscribe2_8bit
     }
 
     if !transcriberType.supportedModels.contains(modelVariant),
@@ -530,7 +531,7 @@ extension AppConfiguration {
     } else if voiceToTextTranscriberType == .cohere,
       !voiceToTextModelVariant.isCohereTranscribeModel
     {
-      voiceToTextModelVariant = .cohereTranscribe03FP16
+      voiceToTextModelVariant = .cohereTranscribe2Nano8bit
     } else if !voiceToTextTranscriberType.supportedModels.contains(voiceToTextModelVariant),
       let fallback = voiceToTextTranscriberType.supportedModels.first
     {
@@ -548,10 +549,10 @@ extension AppConfiguration {
   }
 
   func normalizeModelSelections() {
-    if transcriberType == .whisper || transcriberType == .nemotron {
+    if transcriberType == .whisper || transcriberType == .nemotron || transcriberType == .cohere {
       normalizeAfterTranscriberChange()
     }
-    if transcriberType == .nemotron {
+    if transcriberType == .nemotron || transcriberType == .cohere {
       normalizeVoiceToTextAfterTranscriberChange()
     }
     if vadModelVariant == .sortformerOffline {
@@ -566,6 +567,7 @@ extension AppConfiguration {
   }
 
   struct Snapshot: Equatable, Codable, Sendable {
+    var cohereMode: CohereTranscriptMode = .verbatim
     var analyticsCollectionEnabled: Bool = true
     var transcriberType: TranscriberType
     var modelVariant: ModelVariant
@@ -653,6 +655,7 @@ extension AppConfiguration.Snapshot {
   /// so old persisted snapshots still decode correctly.
   init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
+    cohereMode = try c.decodeIfPresent(CohereTranscriptMode.self, forKey: .cohereMode) ?? .verbatim
     analyticsCollectionEnabled = try c.decodeIfPresent(Bool.self, forKey: .analyticsCollectionEnabled) ?? true
     transcriberType = try c.decode(TranscriberType.self, forKey: .transcriberType)
     modelVariant = try c.decode(ModelVariant.self, forKey: .modelVariant)
@@ -814,6 +817,7 @@ extension AppConfiguration {
 
   func makeSnapshot() -> Snapshot {
     Snapshot(
+      cohereMode: cohereMode,
       analyticsCollectionEnabled: analyticsCollectionEnabled,
       transcriberType: transcriberType,
       modelVariant: modelVariant,
@@ -895,6 +899,7 @@ extension AppConfiguration {
   }
 
   func applySnapshot(_ snap: Snapshot) {
+    cohereMode = snap.cohereMode
     analyticsCollectionEnabled = snap.analyticsCollectionEnabled
     transcriberType = snap.transcriberType
     modelVariant = snap.modelVariant

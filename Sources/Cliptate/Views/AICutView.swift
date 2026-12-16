@@ -613,6 +613,10 @@ struct AICutView: View {
 
   @MainActor
   private func resolveAICutSpeakerDiagnostic() async -> AICutSpeakerDiagnosticResult {
+    if config.modelVariant.isCohereTranscribe2Model {
+      return .init(isSpeakerCapable: config.vadModelVariant.isSortformerVADModel,
+                   alignVariant: nil, missingRequirementMessage: nil)
+    }
     if let configuredAligner = config.alignModelVariant {
       let isAlignerDownloaded = await ModelDownloadManager.shared.isModelDownloaded(configuredAligner)
       return AICutSpeakerDiagnostics.resolve(
@@ -919,7 +923,7 @@ struct AICutView: View {
           vadModel: config.vadModelVariant,
           alignModel: diagnostic.alignVariant,
           language: config.language,
-          dictionaryEntries: config.voiceToTextCustomDictionary
+          dictionaryEntries: config.voiceToTextCustomDictionary, cohereMode: config.cohereMode
         ),
         modelProgressHandler: { progress in
           Task { @MainActor in
@@ -1284,7 +1288,7 @@ struct AICutView: View {
         vadModel: config.vadModelVariant,
         alignModel: diagnostic.alignVariant,
         language: config.language,
-        dictionaryEntries: config.voiceToTextCustomDictionary
+        dictionaryEntries: config.voiceToTextCustomDictionary, cohereMode: config.cohereMode
       ),
       modelProgressHandler: { progress in
         Task { @MainActor in

@@ -505,3 +505,30 @@ docs/                    development, architecture, ADRs, plans, and release not
 ```
 
 The app uses a single module with Models, Services, Views, and Utilities boundaries.
+
+### Cohere Transcribe 2
+
+The app adapts the [MLX Audio Swift v0.2.2 implementation](https://github.com/Neywa-Labs/mlx-audio-swift/tree/ea001a1087a813abd1d73d7267fb9f807bddb319/Sources/MLXAudioSTT/Models/CohereTranscribe2)
+and its shared tokenizer helper under `Sources/Cliptate/Services/CohereTranscribe2`.
+The upstream [MIT license](legal/dependencies/mlx-audio-swift/LICENSE) matches the pinned dependency.
+The port uses the existing MLXLMCommon attention, cache, sampling and quantization APIs,
+Cliptate's 16 kHz audio conversion and snapshot downloads, and the synchronous decoder's
+token callback. The other engines retain their locked dependencies. Revisit this port
+when the full MLX graph can move to a release supporting Cohere 2.
+
+Select the 8-bit Nano model for live dictation or 8-bit 2B for files in Models.
+Both workflows share the selected model. A session captures its own clean or verbatim
+mode. Live previews use VAD windows and skip alignment. File transcription, history
+reprocessing and final dictation run native word alignment. The decoder splits audio
+at low-energy points near 35 seconds. With automatic detection, text after the first
+chunk may wait for the remaining audio to determine spacing. The existing 03-2026
+models keep their original loader. Checkpoints stay in the Hugging Face cache.
+
+To test local MLX inference with synthetic speech after building the Metal library, run
+
+```sh
+say -v Samantha -o /tmp/cliptate-cohere2.aiff 'The quick brown fox jumps over the lazy dog.'
+RUN_COHERE2_MODEL_TESTS=1 COHERE2_TEST_AUDIO_PATH=/tmp/cliptate-cohere2.aiff \
+  COHERE2_TEST_METALLIB_PATH="$(swift build --show-bin-path)/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib" \
+  swift test --filter CohereTranscribe2Tests.realModelSmoke
+```

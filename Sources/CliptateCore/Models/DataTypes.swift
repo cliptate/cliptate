@@ -239,6 +239,8 @@ public protocol ChunkTranscriber: Transcriber {
   func transcribeChunk(samples: [Float], language: Language) async throws -> String
 }
 
+public enum CohereTranscriptMode: String, Codable, Sendable { case verbatim, clean }
+
 /// Model variants for different transcription engines
 public enum ModelVariant: String, CaseIterable, Sendable, Identifiable, Codable {
   // Multilingual Whisper models; Turbo is the recommended balance of speed and size.
@@ -281,6 +283,16 @@ public enum ModelVariant: String, CaseIterable, Sendable, Identifiable, Codable 
   case nemotronASREnglish8bit = "nemotron-speech-streaming-en-0.6b-mlx-8bit"
 
   // Cohere Transcribe models
+  case cohereTranscribe2_8bit = "cohere-transcribe-2.0-8bit"
+  case cohereTranscribe2_4bit = "cohere-transcribe-2.0-4bit"
+  case cohereTranscribe2_5bit = "cohere-transcribe-2.0-5bit"
+  case cohereTranscribe2_6bit = "cohere-transcribe-2.0-6bit"
+  case cohereTranscribe2_BF16 = "cohere-transcribe-2.0-bf16"
+  case cohereTranscribe2Nano8bit = "cohere-transcribe-2.0-nano-8bit"
+  case cohereTranscribe2Nano4bit = "cohere-transcribe-2.0-nano-4bit"
+  case cohereTranscribe2Nano5bit = "cohere-transcribe-2.0-nano-5bit"
+  case cohereTranscribe2Nano6bit = "cohere-transcribe-2.0-nano-6bit"
+  case cohereTranscribe2NanoBF16 = "cohere-transcribe-2.0-nano-bf16"
   case cohereTranscribe03FP16 = "cohere-transcribe-03-2026-mlx-fp16"
   case cohereTranscribe038bit = "cohere-transcribe-03-2026-mlx-8bit"
   case cohereTranscribe034bit = "cohere-transcribe-03-2026-mlx-4bit"
@@ -371,6 +383,16 @@ public enum ModelVariant: String, CaseIterable, Sendable, Identifiable, Codable 
     case .nemotronASR358bit: return String(localized: "Nemotron 3.5 ASR 0.6B (8-bit)")
     case .nemotronASR35bf16: return String(localized: "Nemotron 3.5 ASR 0.6B (bf16)")
     case .nemotronASREnglish8bit: return String(localized: "Nemotron Speech English 0.6B (8-bit)")
+    case .cohereTranscribe2_8bit: return "Cohere Transcribe 2 (8-bit)"
+    case .cohereTranscribe2_4bit: return "Cohere Transcribe 2 (4-bit)"
+    case .cohereTranscribe2_5bit: return "Cohere Transcribe 2 (5-bit)"
+    case .cohereTranscribe2_6bit: return "Cohere Transcribe 2 (6-bit)"
+    case .cohereTranscribe2_BF16: return "Cohere Transcribe 2 (BF16)"
+    case .cohereTranscribe2Nano8bit: return "Cohere Transcribe 2 Nano (8-bit)"
+    case .cohereTranscribe2Nano4bit: return "Cohere Transcribe 2 Nano (4-bit)"
+    case .cohereTranscribe2Nano5bit: return "Cohere Transcribe 2 Nano (5-bit)"
+    case .cohereTranscribe2Nano6bit: return "Cohere Transcribe 2 Nano (6-bit)"
+    case .cohereTranscribe2NanoBF16: return "Cohere Transcribe 2 Nano (BF16)"
     case .cohereTranscribe03FP16: return "Cohere Transcribe 03-2026 (FP16)"
     case .cohereTranscribe038bit: return "Cohere Transcribe 03-2026 (8-bit)"
     case .cohereTranscribe034bit: return "Cohere Transcribe 03-2026 (4-bit)"
@@ -428,6 +450,12 @@ public enum ModelVariant: String, CaseIterable, Sendable, Identifiable, Codable 
       return String(localized: "Forced alignment model for precise word-level timestamp prediction.", comment: "Qwen3 ForcedAligner model summary")
     case .fireRedASR2:
       return NSLocalizedString("FireRed ASR 2 optimized for Mandarin dialects, English, mixed speech, and lyrics recognition.", comment: "FireRed model summary")
+    case .cohereTranscribe2_8bit, .cohereTranscribe2_4bit,
+      .cohereTranscribe2_5bit, .cohereTranscribe2_6bit,
+      .cohereTranscribe2_BF16, .cohereTranscribe2Nano8bit,
+      .cohereTranscribe2Nano4bit, .cohereTranscribe2Nano5bit,
+      .cohereTranscribe2Nano6bit, .cohereTranscribe2NanoBF16:
+      return String(localized: "Transcribe in 14 languages with automatic language detection and word timestamps.")
     case .cohereTranscribe03FP16, .cohereTranscribe038bit, .cohereTranscribe034bit:
       return "Encoder-decoder ASR trained on 14 languages with strong multilingual punctuation and transcription quality."
     case .nemotronASR358bit, .nemotronASR35bf16:
@@ -496,7 +524,12 @@ public enum ModelVariant: String, CaseIterable, Sendable, Identifiable, Codable 
     }
   }
 
+  public var isCohereTranscribe2Model: Bool {
+    rawValue.hasPrefix("cohere-transcribe-2.0-")
+  }
+
   public var isCohereTranscribeModel: Bool {
+    if isCohereTranscribe2Model { return true }
     switch self {
     case .cohereTranscribe03FP16, .cohereTranscribe038bit, .cohereTranscribe034bit:
       return true
@@ -591,6 +624,16 @@ public enum ModelVariant: String, CaseIterable, Sendable, Identifiable, Codable 
     case .nemotronASR358bit: return 756
     case .nemotronASR35bf16: return 1276
     case .nemotronASREnglish8bit: return 664
+    case .cohereTranscribe2_8bit: return 2569
+    case .cohereTranscribe2_4bit: return 1625
+    case .cohereTranscribe2_5bit: return 1861
+    case .cohereTranscribe2_6bit: return 2097
+    case .cohereTranscribe2_BF16: return 4339
+    case .cohereTranscribe2Nano8bit: return 566
+    case .cohereTranscribe2Nano4bit: return 367
+    case .cohereTranscribe2Nano5bit: return 417
+    case .cohereTranscribe2Nano6bit: return 466
+    case .cohereTranscribe2NanoBF16: return 940
     case .cohereTranscribe03FP16: return 2200
     case .cohereTranscribe038bit: return 1200
     case .cohereTranscribe034bit: return 700
@@ -661,6 +704,16 @@ public enum ModelVariant: String, CaseIterable, Sendable, Identifiable, Codable 
     case .nemotronASR358bit: return 8.5
     case .nemotronASR35bf16: return 8.0
     case .nemotronASREnglish8bit: return 8.5
+    case .cohereTranscribe2Nano4bit: return 9.4
+    case .cohereTranscribe2Nano5bit: return 9.2
+    case .cohereTranscribe2Nano6bit: return 9.0
+    case .cohereTranscribe2Nano8bit: return 8.8
+    case .cohereTranscribe2NanoBF16: return 8.2
+    case .cohereTranscribe2_4bit: return 8.5
+    case .cohereTranscribe2_5bit: return 8.2
+    case .cohereTranscribe2_6bit: return 8.0
+    case .cohereTranscribe2_8bit: return 7.6
+    case .cohereTranscribe2_BF16: return 6.6
     case .cohereTranscribe03FP16: return 6.8
     case .cohereTranscribe038bit: return 8.0
     case .cohereTranscribe034bit: return 9.1
@@ -716,6 +769,16 @@ public enum ModelVariant: String, CaseIterable, Sendable, Identifiable, Codable 
     case .qwen3ForcedAligner06Bbf16: return 9.3
     case .fireRedASR2: return 9.2
     case .nemotronASR358bit, .nemotronASR35bf16, .nemotronASREnglish8bit: return 9.0
+    case .cohereTranscribe2Nano4bit: return 8.6
+    case .cohereTranscribe2Nano5bit: return 8.8
+    case .cohereTranscribe2Nano6bit: return 8.9
+    case .cohereTranscribe2Nano8bit: return 9.1
+    case .cohereTranscribe2NanoBF16: return 9.2
+    case .cohereTranscribe2_4bit: return 9.2
+    case .cohereTranscribe2_5bit: return 9.3
+    case .cohereTranscribe2_6bit: return 9.4
+    case .cohereTranscribe2_8bit: return 9.6
+    case .cohereTranscribe2_BF16: return 9.7
     case .cohereTranscribe03FP16: return 9.5
     case .cohereTranscribe038bit: return 9.2
     case .cohereTranscribe034bit: return 8.9
@@ -838,6 +901,8 @@ public enum ModelVariant: String, CaseIterable, Sendable, Identifiable, Codable 
         NSLocalizedString("Chinese-English mixed speech", comment: "FireRed highlight"),
         NSLocalizedString("Lyrics recognition", comment: "FireRed highlight"),
       ]
+    case _ where isCohereTranscribe2Model:
+      return [String(localized: "Word timestamps"), String(localized: "Live dictation")]
     case _ where self.isCohereTranscribeModel:
       return ["Encoder-decoder ASR", "14 languages", "Streaming support"]
     case _ where isNemotronASRModel:
@@ -935,7 +1000,7 @@ public enum TranscriberType: String, CaseIterable, Identifiable, Codable, Sendab
     case .fireRed:
       return NSLocalizedString("FireRed ASR for Mandarin dialects, English, mixed speech, and lyrics recognition", comment: "FireRed engine description")
     case .cohere:
-      return "Cohere Transcribe multilingual ASR optimized for Apple Silicon with paid MLX checkpoints."
+      return String(localized: "Cohere Transcribe for multilingual dictation and file transcription.")
     case .nemotron: return String(localized: "NVIDIA Nemotron speech recognition optimized for Apple Silicon")
     }
   }
@@ -950,7 +1015,7 @@ public enum TranscriberType: String, CaseIterable, Identifiable, Codable, Sendab
     case .fireRed:
       return [.fireRedASR2]
     case .cohere:
-      return [.cohereTranscribe03FP16, .cohereTranscribe038bit, .cohereTranscribe034bit]
+      return ModelVariant.allCases.filter(\.isCohereTranscribeModel)
     case .nemotron: return [.nemotronASR358bit, .nemotronASR35bf16, .nemotronASREnglish8bit]
     }
   }

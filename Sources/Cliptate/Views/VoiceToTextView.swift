@@ -383,6 +383,9 @@ struct VoiceToTextView: View {
 
         Divider()
 
+        if config.activeVoiceToTextModelVariant.isCohereTranscribe2Model {
+          CohereModePicker(mode: $config.cohereMode)
+        }
         ModelAwareLanguageSelectionView(
           title: String(localized: "Language"),
           selectedLanguage: $config.voiceToTextLanguage,
@@ -1145,7 +1148,7 @@ struct VoiceToTextView: View {
             vadModel: config.vadModelVariant,
             alignModel: config.alignModelVariant,
             language: targetLanguage,
-            dictionaryEntries: config.voiceToTextCustomDictionary
+            dictionaryEntries: config.voiceToTextCustomDictionary, cohereMode: config.cohereMode
           ),
           modelProgressHandler: { progress in
             Task { @MainActor in

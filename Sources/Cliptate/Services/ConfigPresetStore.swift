@@ -7,6 +7,7 @@ import SwiftUI
 struct ConfigPreset: Identifiable, Codable, Equatable {
   struct Payload: Codable, Equatable {
     enum CodingKeys: String, CodingKey {
+      case cohereMode
       case analyticsCollectionEnabled
       case transcriberType
       case modelVariant
@@ -56,6 +57,7 @@ struct ConfigPreset: Identifiable, Codable, Equatable {
       case voiceToTextCustomDictionary
     }
 
+    var cohereMode: CohereTranscriptMode
     var analyticsCollectionEnabled: Bool?
     var transcriberType: TranscriberType
     var modelVariant: ModelVariant
@@ -104,6 +106,7 @@ struct ConfigPreset: Identifiable, Codable, Equatable {
     var voiceToTextCustomDictionary: [String]
 
     init(
+      cohereMode: CohereTranscriptMode = .verbatim,
       analyticsCollectionEnabled: Bool? = nil,
       transcriberType: TranscriberType,
       modelVariant: ModelVariant,
@@ -151,6 +154,7 @@ struct ConfigPreset: Identifiable, Codable, Equatable {
       micIndicatorStyle: MicIndicatorStyle = .pulseBlue,
       voiceToTextCustomDictionary: [String] = []
     ) {
+      self.cohereMode = cohereMode
       self.analyticsCollectionEnabled = analyticsCollectionEnabled
       self.transcriberType = transcriberType
       self.modelVariant = modelVariant
@@ -202,6 +206,7 @@ struct ConfigPreset: Identifiable, Codable, Equatable {
 
     init(from decoder: Decoder) throws {
       let container = try decoder.container(keyedBy: CodingKeys.self)
+      cohereMode = try container.decodeIfPresent(CohereTranscriptMode.self, forKey: .cohereMode) ?? .verbatim
       analyticsCollectionEnabled = try container.decodeIfPresent(Bool.self, forKey: .analyticsCollectionEnabled)
       transcriberType = try container.decode(TranscriberType.self, forKey: .transcriberType)
       modelVariant = try container.decode(ModelVariant.self, forKey: .modelVariant)
@@ -302,6 +307,7 @@ struct ConfigPreset: Identifiable, Codable, Equatable {
 
     func encode(to encoder: Encoder) throws {
       var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(cohereMode, forKey: .cohereMode)
       try container.encodeIfPresent(analyticsCollectionEnabled, forKey: .analyticsCollectionEnabled)
       try container.encode(transcriberType, forKey: .transcriberType)
       try container.encode(modelVariant, forKey: .modelVariant)
@@ -557,6 +563,7 @@ final class ConfigPresetStore: ObservableObject, ConfigPresetStoreProtocol {
   // MARK: - Payload helpers
   func payload(from config: AppConfiguration) -> ConfigPreset.Payload {
     ConfigPreset.Payload(
+      cohereMode: config.cohereMode,
       analyticsCollectionEnabled: config.analyticsCollectionEnabled,
       transcriberType: config.transcriberType,
       modelVariant: config.modelVariant,
@@ -609,9 +616,11 @@ final class ConfigPresetStore: ObservableObject, ConfigPresetStoreProtocol {
     if let enabled = payload.analyticsCollectionEnabled {
       config.analyticsCollectionEnabled = enabled
     }
+    config.cohereMode = payload.cohereMode
     config.transcriberType = payload.transcriberType
     config.modelVariant = payload.modelVariant
     config.language = payload.language
+    if payload.transcriberType == .cohere { config.normalizeModelSelections() }
     config.leftPadMs = payload.leftPadMs
     config.rightPadMs = payload.rightPadMs
     config.splitBySentence = payload.splitBySentence

@@ -14,7 +14,7 @@ public final class CohereTranscribeASRTranscriber: @unchecked Sendable, Transcri
 
   public init(model: ModelVariant = .cohereTranscribe03FP16) {
     precondition(
-      model.isCohereTranscribeModel,
+      model.isCohereTranscribeModel && !model.isCohereTranscribe2Model,
       "CohereTranscribeASRTranscriber requires a Cohere model variant"
     )
     self.modelVariant = model

@@ -7,6 +7,65 @@ import Testing
 @Suite("ModelDownloadManager local artifacts")
 struct ModelDownloadManagerArtifactTests {
   @Test
+  func cohere2RequiresTokenizerAndProcessorForOfflineUse() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let manager = ModelDownloadManager(cacheRootProvider: { root }, fileManager: .default)
+    let model = ModelVariant.cohereTranscribe2Nano8bit
+    let dir = manager.mlxAudioDirectory(forRepo: model.huggingFaceRepoId)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    try Data(#"{"model_type":"cohere_asr_v2"}"#.utf8).write(to: dir.appendingPathComponent("config.json"))
+    try Data([1]).write(to: dir.appendingPathComponent("model.safetensors"))
+    for name in ["tokenizer.json", "tokenizer_config.json", "processor_config.json"] {
+      #expect(await manager.hasLocalArtifacts(for: model) == false)
+      try Data("{}".utf8).write(to: dir.appendingPathComponent(name))
+    }
+    #expect(await manager.hasLocalArtifacts(for: model))
+  }
+
+  @Test
+  func cohere2ValidatesSnapshotWeightSymlinks() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let manager = ModelDownloadManager(cacheRootProvider: { root }, fileManager: .default)
+    let model = ModelVariant.cohereTranscribe2Nano8bit
+    let repoDir = root.appendingPathComponent(
+      "models--" + model.huggingFaceRepoId.replacingOccurrences(of: "/", with: "--"),
+      isDirectory: true
+    )
+    let snapshotDir = repoDir.appendingPathComponent("snapshots/rev1", isDirectory: true)
+    let refsDir = repoDir.appendingPathComponent("refs", isDirectory: true)
+    let blobsDir = repoDir.appendingPathComponent("blobs", isDirectory: true)
+    try FileManager.default.createDirectory(at: snapshotDir, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: refsDir, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: blobsDir, withIntermediateDirectories: true)
+    try Data("rev1".utf8).write(to: refsDir.appendingPathComponent("main"))
+    try Data(#"{"model_type":"cohere_asr_v2"}"#.utf8)
+      .write(to: snapshotDir.appendingPathComponent("config.json"))
+    for name in ["tokenizer.json", "tokenizer_config.json", "processor_config.json"] {
+      try Data("{}".utf8).write(to: snapshotDir.appendingPathComponent(name))
+    }
+
+    let weightsLink = snapshotDir.appendingPathComponent("model.safetensors")
+    let blobFile = blobsDir.appendingPathComponent("weights-blob")
+
+    // Broken symlink must be rejected.
+    try FileManager.default.createSymbolicLink(
+      atPath: weightsLink.path,
+      withDestinationPath: "../../blobs/weights-blob"
+    )
+    #expect(await manager.hasLocalArtifacts(for: model) == false)
+
+    // Symlink to a 0-byte blob must be rejected.
+    try Data().write(to: blobFile)
+    #expect(await manager.hasLocalArtifacts(for: model) == false)
+
+    // Symlink to a non-empty blob must be accepted.
+    try Data([1, 2, 3]).write(to: blobFile)
+    #expect(await manager.hasLocalArtifacts(for: model) == true)
+  }
+
+  @Test
   func hasLocalArtifactsRecognizesSortformerCacheInMLXAudioDirectory() async throws {
     let tempRoot = FileManager.default.temporaryDirectory
       .appendingPathComponent(UUID().uuidString, isDirectory: true)

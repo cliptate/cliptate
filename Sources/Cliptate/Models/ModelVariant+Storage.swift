@@ -244,6 +244,12 @@ extension ModelVariant {
     case .nemotronASR358bit: return "mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit"
     case .nemotronASR35bf16: return "mlx-community/nemotron-3.5-asr-streaming-0.6b"
     case .nemotronASREnglish8bit: return "animaslabs/nemotron-speech-streaming-en-0.6b-mlx-8bit"
+    case .cohereTranscribe2_8bit, .cohereTranscribe2_4bit,
+      .cohereTranscribe2_5bit, .cohereTranscribe2_6bit,
+      .cohereTranscribe2_BF16, .cohereTranscribe2Nano8bit,
+      .cohereTranscribe2Nano4bit, .cohereTranscribe2Nano5bit,
+      .cohereTranscribe2Nano6bit, .cohereTranscribe2NanoBF16:
+      return "nativ-community/\(rawValue)"
     case .cohereTranscribe03FP16: return "beshkenadze/cohere-transcribe-03-2026-mlx-fp16"
     case .cohereTranscribe038bit: return "beshkenadze/cohere-transcribe-03-2026-mlx-8bit"
     case .cohereTranscribe034bit: return "beshkenadze/cohere-transcribe-03-2026-mlx-4bit"

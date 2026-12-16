@@ -19,7 +19,8 @@ extension TranscriberType {
     case .nemotron:
       return NemotronASRTranscriber(model: model.isNemotronASRModel ? model : .nemotronASR358bit)
     case .cohere:
-      let cohereModel = model.isCohereTranscribeModel ? model : .cohereTranscribe03FP16
+      let cohereModel = model.isCohereTranscribeModel ? model : .cohereTranscribe2_8bit
+      if cohereModel.isCohereTranscribe2Model { return Cohere2Transcriber(model: cohereModel) }
       return CohereTranscribeASRTranscriber(model: cohereModel)
     }
   }

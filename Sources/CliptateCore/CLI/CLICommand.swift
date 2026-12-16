@@ -11,6 +11,7 @@ public struct CLITranscribeOptions: Sendable {
   public var overwrite = false
   public var model: String?
   public var language: String?
+  public var cohereMode: CohereTranscriptMode?
   public var useDictionary = true
   public var download = false
 }
@@ -71,6 +72,9 @@ public enum CLICommand: Sendable {
       case "--model": options.model = try value()
       case "--language": options.language = try value()
       case "--overwrite": options.overwrite = true
+      case "--transcript-mode":
+        guard let mode = CohereTranscriptMode(rawValue: try value()) else { throw invalid(argument) }
+        options.cohereMode = mode
       case "--no-dictionary": options.useDictionary = false
       case "--download": options.download = true
       default:

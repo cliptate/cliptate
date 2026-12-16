@@ -29,7 +29,10 @@ struct EditorTranscriptionOptions: View {
           .font(.caption)
           .foregroundColor(.secondary)
 
-        if let alignModel = config.alignModelVariant {
+        if config.modelVariant.isCohereTranscribe2Model {
+          CohereModePicker(mode: $config.cohereMode)
+          Text("Word timestamps").font(.caption).foregroundColor(.secondary)
+        } else if let alignModel = config.alignModelVariant {
           Text("Align model: \(alignModel.displayName)")
             .font(.caption)
             .foregroundColor(.secondary)
@@ -125,6 +128,17 @@ struct EditorTranslationOptions: View {
         .font(.caption2)
         .foregroundColor(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+}
+
+struct CohereModePicker: View {
+  @Binding var mode: CohereTranscriptMode
+
+  var body: some View {
+    Picker("Transcript mode", selection: $mode) {
+      Text("Verbatim").tag(CohereTranscriptMode.verbatim)
+      Text("Clean speech").tag(CohereTranscriptMode.clean)
     }
   }
 }

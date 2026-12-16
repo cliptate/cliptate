@@ -745,6 +745,9 @@ actor ModelCacheManager: ModelLanguageSupportQuerying {
       } else if let transcriber = transcriber as? NemotronASRTranscriber {
         transcriber.unload()
         shouldClearMLXCache = true
+      } else if let transcriber = transcriber as? Cohere2Transcriber {
+        transcriber.unload()
+        shouldClearMLXCache = true
       } else if let transcriber = transcriber as? CohereTranscribeASRTranscriber {
         transcriber.unload()
         shouldClearMLXCache = true

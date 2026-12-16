@@ -149,6 +149,9 @@ actor ModelDownloadManager {
   }
 
   // Fetch one canonical checkpoint, avoiding duplicate framework and FP32 weights.
+  nonisolated static let cohere2DownloadPatterns = [
+    "model.safetensors", "config.json", "tokenizer.json", "tokenizer_config.json", "processor_config.json",
+  ]
   nonisolated static let whisperDownloadPatterns = ["model.safetensors", "*.json", "*.txt"]
 
   // MARK: - MLX Audio (ASR / Aligner / VAD)
@@ -190,12 +193,14 @@ actor ModelDownloadManager {
         let activeDownloadTask: Task<Void, Error> = Task {
           try Task.checkCancellation()
           switch Self.downloadBackend(for: model) {
-          case .whisperASR:
+          case .cohereASR where !model.isCohereTranscribe2Model:
+            _ = try await CohereTranscribeModel.fromPretrained(model.huggingFaceRepoId)
+          case .whisperASR, .cohereASR:
             let repoID = Repo.ID(rawValue: model.huggingFaceRepoId)!
             let directory = try await HubClient(cache: HubCache(cacheDirectory: self.cacheRootProvider()))
               .downloadSnapshot(
                 of: repoID, kind: .model, revision: "main",
-                matching: Self.whisperDownloadPatterns
+                matching: model.isWhisperModel ? Self.whisperDownloadPatterns : Self.cohere2DownloadPatterns
               )
             guard Self.hasValidArtifacts(at: directory, fileManager: self.fileManager, model: model) else {
               throw ModelPreparationError.modelNotDownloaded(model)
@@ -214,8 +219,6 @@ actor ModelDownloadManager {
             _ = try await Qwen3ForcedAlignerModel.fromPretrained(model.huggingFaceRepoId)
           case .fireRedASR:
             _ = try await FireRedASR2Model.fromPretrained(model.huggingFaceRepoId)
-          case .cohereASR:
-            _ = try await CohereTranscribeModel.fromPretrained(model.huggingFaceRepoId)
           case .sortformerVAD:
             _ = try await SortformerModel.fromPretrained(model.huggingFaceRepoId)
           case .sileroVAD:
@@ -534,6 +537,22 @@ actor ModelDownloadManager {
           let configData = try? Data(contentsOf: configPath),
           !configData.isEmpty,
           let config = Self.artifactConfiguration(configData, model: model) else { return false }
+    if model?.isCohereTranscribe2Model == true {
+      guard config["model_type"] as? String == "cohere_asr_v2" else { return false }
+      for name in cohere2DownloadPatterns {
+        let url = dir.appendingPathComponent(name)
+        if name.hasSuffix(".safetensors") {
+          let resolved = url.resolvingSymlinksInPath()
+          guard fileManager.fileExists(atPath: resolved.path),
+                (try? resolved.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 > 0
+          else { return false }
+        } else {
+          guard let data = try? Data(contentsOf: url),
+                (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { return false }
+        }
+      }
+      return true
+    }
     if model?.isNemotronASRModel == true {
       let joint = config["joint"] as? [String: Any]
       let vocabulary = config["vocabulary"] as? [String] ?? joint?["vocabulary"] as? [String]

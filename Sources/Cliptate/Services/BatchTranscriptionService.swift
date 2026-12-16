@@ -26,6 +26,7 @@ struct BatchTranscriptionRequest: Sendable {
   let alignModel: ModelVariant?
   let language: Language
   let dictionaryEntries: [String]
+  var cohereMode: CohereTranscriptMode = .verbatim
 }
 
 struct BatchTranscriptionSamplesRequest: Sendable {
@@ -38,6 +39,7 @@ struct BatchTranscriptionSamplesRequest: Sendable {
   let alignModel: ModelVariant?
   let language: Language
   let dictionaryEntries: [String]
+  var cohereMode: CohereTranscriptMode = .verbatim
 }
 
 struct BatchTranscriptionOutput: Sendable {
@@ -141,8 +143,8 @@ struct BatchTranscriptionService {
     )
     do {
       let aligner = try await resolveAligner(for: request, modelProgressHandler: modelProgressHandler)
-      let plan = makeBatchPlan(transcriber, aligner, dictionaryContext, request.vadModel)
-      let modelUsed = if let alignModel = request.workflow.usesAlignment ? request.alignModel : nil {
+      let plan = makeBatchPlan(transcriber, aligner, dictionaryContext, request.vadModel).settingMode(request.cohereMode)
+      let modelUsed = if let alignModel = aligner != nil ? request.alignModel : nil {
         "\(request.asrModel.rawValue) + \(alignModel.rawValue)"
       } else {
         request.asrModel.rawValue
@@ -193,8 +195,8 @@ struct BatchTranscriptionService {
     )
     do {
       let aligner = try await resolveAligner(for: request, modelProgressHandler: modelProgressHandler)
-      let plan = makeBatchPlan(transcriber, aligner, dictionaryContext, request.vadModel)
-      let modelUsed = if let alignModel = request.workflow.usesAlignment ? request.alignModel : nil {
+      let plan = makeBatchPlan(transcriber, aligner, dictionaryContext, request.vadModel).settingMode(request.cohereMode)
+      let modelUsed = if let alignModel = aligner != nil ? request.alignModel : nil {
         "\(request.asrModel.rawValue) + \(alignModel.rawValue)"
       } else {
         request.asrModel.rawValue
@@ -234,7 +236,7 @@ struct BatchTranscriptionService {
     for request: BatchTranscriptionRequest,
     modelProgressHandler: @escaping @Sendable (ModelDownloadProgress) -> Void
   ) async throws -> Qwen3ForcedAlignerTranscriber? {
-    guard request.workflow.usesAlignment, let alignModel = request.alignModel else { return nil }
+    guard !request.asrModel.isCohereTranscribe2Model, request.workflow.usesAlignment, let alignModel = request.alignModel else { return nil }
     return try await acquireAlignTranscriber(alignModel, modelProgressHandler)
   }
 
@@ -242,7 +244,7 @@ struct BatchTranscriptionService {
     for request: BatchTranscriptionSamplesRequest,
     modelProgressHandler: @escaping @Sendable (ModelDownloadProgress) -> Void
   ) async throws -> Qwen3ForcedAlignerTranscriber? {
-    guard request.workflow.usesAlignment, let alignModel = request.alignModel else { return nil }
+    guard !request.asrModel.isCohereTranscribe2Model, request.workflow.usesAlignment, let alignModel = request.alignModel else { return nil }
     return try await acquireAlignTranscriber(alignModel, modelProgressHandler)
   }
 

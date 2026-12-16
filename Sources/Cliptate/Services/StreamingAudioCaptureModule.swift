@@ -66,6 +66,7 @@ final class StreamingAudioCaptureModule {
   private var speechWindowID: UInt64 = 0
   /// True while a background ASR task is in flight.
   private var isProcessing = false
+  private var decodingTask: Task<Void, Never>?
   private var isActive = false
   private var streamingVAD: (any StreamingVADProvider)?
   private var recordingSink: StreamingAudioFileRecorder?
@@ -221,6 +222,8 @@ final class StreamingAudioCaptureModule {
     committedText = ""
     currentWindowText = ""
     speechWindowID = 0
+    decodingTask?.cancel()
+    decodingTask = nil
     isProcessing = false
     pendingSpeechWindows.removeAll(keepingCapacity: false)
     pendingVADChunks.removeAll(keepingCapacity: false)
@@ -445,6 +448,52 @@ final class StreamingAudioCaptureModule {
     let lang = currentLanguage
     let dict = dictionaryContext
 
+    if let session = engine as? Cohere2Session {
+      enum CohereStreamUpdate: Sendable {
+        case preview(String)
+        case completed(String?)
+      }
+      let (stream, continuation) = AsyncStream<CohereStreamUpdate>.makeStream(bufferingPolicy: .bufferingNewest(1))
+      let task = Task.detached {
+        defer { continuation.finish() }
+        var preview = ""
+        do {
+          let output = try session.engine.decode(window.samples, language: lang, mode: session.mode, timing: false) {
+            preview += $0
+            continuation.yield(.preview(preview))
+          }
+          continuation.yield(.completed(output.text))
+        } catch {
+          continuation.yield(.completed(nil))
+        }
+      }
+      decodingTask = task
+      Task { [weak self] in
+        var final: String?
+        for await update in stream {
+          guard let self, capturedToken == self.sessionToken else { return }
+          switch update {
+          case .preview(let text):
+            let updated = self.joinedTranscript(self.committedText, self.collapseWhitespace(text))
+            if updated != self.accumulatedText {
+              self.accumulatedText = updated
+              self.callbacks.onInterimText(updated)
+            }
+          case .completed(let text):
+            final = text
+            if let text {
+              let updated = self.joinedTranscript(self.committedText, self.collapseWhitespace(text))
+              if updated != self.accumulatedText {
+                self.accumulatedText = updated
+                self.callbacks.onInterimText(updated)
+              }
+            }
+          }
+        }
+        self?.handleTranscriptionResult(text: final, window: window, sessionToken: capturedToken)
+      }
+      return
+    }
     Task.detached { [weak self] in
       let text: String?
       do {
@@ -466,6 +515,8 @@ final class StreamingAudioCaptureModule {
     // Ignore results from a stale session
     guard token == sessionToken else { return }
 
+    decodingTask?.cancel()
+    decodingTask = nil
     isProcessing = false
 
     if let text { currentWindowText = collapseWhitespace(text) }
@@ -600,6 +651,16 @@ final class StreamingAudioCaptureModule {
   private func joinedTranscript(_ base: String, _ addition: String) -> String {
     guard !addition.isEmpty else { return base }
     guard !base.isEmpty else { return addition }
+    if engine is Cohere2Session {
+      switch currentLanguage {
+      case .chinese, .japanese:
+        return base + addition
+      case .auto where CohereTranscribe2Model.scriptBalance(String(base.suffix(12)) + addition) > 0:
+        return base + addition
+      default:
+        break
+      }
+    }
     return base + " " + addition
   }
 
@@ -632,8 +693,8 @@ final class StreamingAudioCaptureModule {
 
   #if DEBUG
   /// Feed samples directly into the async transcription pipeline for testing.
-  func testTranscribeAsync(samples: [Float]) async {
-    enqueueForTranscription(samples)
+  func testTranscribeAsync(samples: [Float], isComplete: Bool = true) async {
+    enqueueForTranscription(samples, isComplete: isComplete)
   }
 
   /// Trigger an audio level callback for testing.

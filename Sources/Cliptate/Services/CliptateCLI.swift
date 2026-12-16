@@ -30,6 +30,7 @@ public enum CliptateCLI {
     var videoURL: URL
     var sourceLanguage: Language
     var asrModel: ModelVariant
+    var cohereMode: CohereTranscriptMode = .verbatim
     var alignerModel: ModelVariant?
     var enableAlign: Bool
   }
@@ -100,7 +101,7 @@ public enum CliptateCLI {
           vadModel: .sileroVAD,
           alignModel: request.enableAlign ? request.alignerModel : nil,
           language: request.sourceLanguage,
-          dictionaryEntries: []
+          dictionaryEntries: [], cohereMode: request.cohereMode
         ),
         progressHandler: { progress in
           print(progress.statusMessage)
@@ -155,6 +156,7 @@ public enum CliptateCLI {
   struct CutOptions: Sendable {
     var transcriptURL: URL?
     var outputDir: URL?
+    var cohereMode: CohereTranscriptMode?
     var asrModel: String?
     var alignerModel: String?
     var enableAlign = true
@@ -271,7 +273,11 @@ public enum CliptateCLI {
     let sourceLanguage = options.sourceLanguage ?? appConfig.language
     let targetLanguage = options.targetLanguage ?? appConfig.language
     let asrModel = try resolveASRModel(options.asrModel, fallbackModel: appConfig.modelVariant)
-    let alignerModel = try resolveAlignerModel(options.alignerModel, enableAlign: options.enableAlign)
+    if options.cohereMode != nil && !asrModel.isCohereTranscribe2Model {
+      throw CLIError.usage(String(localized: "--transcript-mode requires Cohere Transcribe 2."))
+    }
+    let alignerModel = try resolveAlignerModel(options.alignerModel,
+      enableAlign: options.enableAlign && !asrModel.isCohereTranscribe2Model)
     let styleConfiguration = try makeStyleConfiguration(
       originalHex: options.originalSubtitleColor,
       translationHex: options.translationSubtitleColor
@@ -296,6 +302,7 @@ public enum CliptateCLI {
             videoURL: input,
             sourceLanguage: sourceLanguage,
             asrModel: asrModel,
+            cohereMode: options.cohereMode ?? appConfig.cohereMode,
             alignerModel: alignerModel,
             enableAlign: options.enableAlign
           )
@@ -466,6 +473,11 @@ public enum CliptateCLI {
         options.transcriptURL = URL(fileURLWithPath: try value(after: arg, in: arguments, at: &index)).expandedFileURL
       case "-o", "--output-dir":
         options.outputDir = URL(fileURLWithPath: try value(after: arg, in: arguments, at: &index)).expandedFileURL
+      case "--transcript-mode":
+        guard let mode = CohereTranscriptMode(rawValue: try value(after: arg, in: arguments, at: &index)) else {
+          throw CLIError.usage("--transcript-mode: verbatim | clean")
+        }
+        options.cohereMode = mode
       case "--asr-model":
         options.asrModel = try value(after: arg, in: arguments, at: &index)
       case "--aligner-model":
