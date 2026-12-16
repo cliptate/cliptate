@@ -154,11 +154,18 @@ extension CohereTranscribe2Tests {
       words.allSatisfy {
         $0.startTime >= 0 && $0.endTime >= $0.startTime && $0.endTime <= result.totalDuration
       })
-    let audio = try await AudioProcessor.loadAndConvertAudio(url: URL(fileURLWithPath: path))
-    var preview = ""
-    let final = try engine.decode(audio, language: .auto, mode: .clean, timing: false) {
-      preview += $0
+    final class PreviewBuffer: @unchecked Sendable {
+      private let lock = NSLock()
+      private var text = ""
+      func append(_ delta: String) { lock.withLock { text += delta } }
+      var value: String { lock.withLock { text } }
     }
+    let audio = try await AudioProcessor.loadAndConvertAudio(url: URL(fileURLWithPath: path))
+    let previewBuffer = PreviewBuffer()
+    let final = try await engine.decodeStream(audio, language: .auto, mode: .clean) {
+      previewBuffer.append($0)
+    }
+    let preview = previewBuffer.value
     #expect(preview == final.text)
     #expect(preview.lowercased().contains("lazy dog"))
 
@@ -366,210 +373,6 @@ extension CohereTranscribe2Tests {
     #expect(throws: STTError.self) {
       try JSONDecoder().decode(CohereTranscribe2Config.self, from: Data(invalidJSON.utf8))
     }
-  }
-
-  @Test("CohereTranscribe2Model.sanitizedWeightKey maps checkpoints and drops unused keys")
-  func weightSanitization() {
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey("preprocessor.featurizer.fb", tieWordEmbeddings: true)
-        == nil)
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "encoder.layers.0.conv.batch_norm.num_batches_tracked", tieWordEmbeddings: true) == nil)
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey("proj_out.weight", tieWordEmbeddings: true) == nil)
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey("proj_out.weight", tieWordEmbeddings: false)
-        == "proj_out.weight")
-
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "encoder.pre_encode.conv.0.weight", tieWordEmbeddings: true)
-        == "model.encoder.subsampler.layers.0.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "encoder.pre_encode.out.weight", tieWordEmbeddings: true)
-        == "model.encoder.subsampler.linear.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "encoder.layers.0.self_attn.linear_q.weight", tieWordEmbeddings: true)
-        == "model.encoder.layers.0.self_attn.q_proj.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "encoder.layers.0.self_attn.linear_k.weight", tieWordEmbeddings: true)
-        == "model.encoder.layers.0.self_attn.k_proj.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "encoder.layers.0.self_attn.linear_v.weight", tieWordEmbeddings: true)
-        == "model.encoder.layers.0.self_attn.v_proj.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "encoder.layers.0.self_attn.linear_out.weight", tieWordEmbeddings: true)
-        == "model.encoder.layers.0.self_attn.o_proj.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "encoder.layers.0.conv.batch_norm.weight", tieWordEmbeddings: true)
-        == "model.encoder.layers.0.conv.norm.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey("encoder.final_norm.weight", tieWordEmbeddings: true)
-        == "model.encoder.out_norm.weight")
-
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "transf_decoder._decoder.embedding.token_embedding.weight", tieWordEmbeddings: true)
-        == "model.decoder.embed_tokens.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "transf_decoder._decoder.layers.0.self_norm.weight", tieWordEmbeddings: true)
-        == "model.decoder.layers.0.input_layernorm.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "transf_decoder._decoder.layers.0.self_attention.q_proj.weight", tieWordEmbeddings: true)
-        == "model.decoder.layers.0.self_attn.q_proj.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "transf_decoder._decoder.layers.0.cross_norm.weight", tieWordEmbeddings: true)
-        == "model.decoder.layers.0.post_attention_layernorm.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "transf_decoder._decoder.layers.0.cross_attention.k_proj.weight", tieWordEmbeddings: true)
-        == "model.decoder.layers.0.encoder_attn.k_proj.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "transf_decoder._decoder.layers.0.ffn_norm.weight", tieWordEmbeddings: true)
-        == "model.decoder.layers.0.final_layernorm.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "transf_decoder._decoder.layers.0.ffn.gate_proj.weight", tieWordEmbeddings: true)
-        == "model.decoder.layers.0.mlp.gate_proj.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "transf_decoder._decoder.encoder_bridge.weight", tieWordEmbeddings: true)
-        == "model.decoder.proj.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "transf_decoder._decoder.final_norm.weight", tieWordEmbeddings: true)
-        == "model.decoder.norm.weight")
-
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "aux_ctc.heads.12.net.1.weight", tieWordEmbeddings: true)
-        == "word_timestamp_head.12.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "aux_ctc.boundary_head.enc_proj.weight", tieWordEmbeddings: true)
-        == "word_boundary_head.encoder_projection.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "aux_ctc.boundary_head.mel_proj.weight", tieWordEmbeddings: true)
-        == "word_boundary_head.mel_projection.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "aux_ctc.boundary_head.pw.weight", tieWordEmbeddings: true)
-        == "word_boundary_head.pointwise_conv.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "aux_ctc.boundary_head.out.weight", tieWordEmbeddings: true)
-        == "word_boundary_head.classifier.weight")
-    #expect(
-      CohereTranscribe2Model.sanitizedWeightKey(
-        "aux_ctc.boundary_head.sub", tieWordEmbeddings: true)
-        == "word_boundary_head.subframe_embeddings")
-  }
-
-  @Test(
-    "CohereTranscribe2Model.sanitize transposes convs and casts alignment heads to float32",
-    .enabled(if: ProcessInfo.processInfo.environment["CLIPTATE_ENABLE_LIVE_MLX_TESTS"] == "1"))
-  func weightTensorSanitization() {
-    let weights: [String: MLXArray] = [
-      "encoder.pre_encode.conv.0.weight": MLXArray.zeros([2, 1, 3, 3]),
-      "aux_ctc.heads.12.net.1.weight": MLXArray.zeros([10, 1, 4], type: Float16.self),
-      "aux_ctc.boundary_head.mel_proj.weight": MLXArray.zeros([4, 5, 8], type: Float16.self),
-    ]
-    let expectedShapes: [String: [Int]] = [
-      "model.encoder.subsampler.layers.0.weight": [2, 3, 3, 1],
-      "word_timestamp_head.12.weight": [10, 1, 4],
-      "word_boundary_head.mel_projection.weight": [4, 5, 8],
-    ]
-    let sanitized = CohereTranscribe2Model.sanitize(
-      weights, tieWordEmbeddings: true, expectedShapes: expectedShapes)
-    #expect(sanitized["model.encoder.subsampler.layers.0.weight"]?.shape == [2, 3, 3, 1])
-    #expect(sanitized["word_timestamp_head.12.weight"]?.dtype == .float32)
-    #expect(sanitized["word_boundary_head.mel_projection.weight"]?.dtype == .float32)
-  }
-
-  @Test("ChunkJoiner, scriptBalance, and cohere2TranscriptDelta handle spacing and UTF-8 boundaries")
-  func chunkJoiningAndDeltas() {
-    var enJoiner = CohereTranscribe2Model.ChunkJoiner(language: "en")
-    #expect(enJoiner.knownSeparator == "")
-    #expect(enJoiner.append("hello", isLast: false) == "hello")
-    #expect(enJoiner.knownSeparator == " ")
-    #expect(enJoiner.append("world", isLast: true) == " world")
-
-    var zhJoiner = CohereTranscribe2Model.ChunkJoiner(language: "zh")
-    #expect(zhJoiner.append("你好", isLast: false) == "你好")
-    #expect(zhJoiner.knownSeparator == "")
-    #expect(zhJoiner.append("世界", isLast: true) == "世界")
-
-    var autoCJK = CohereTranscribe2Model.ChunkJoiner(language: "auto")
-    #expect(autoCJK.append("你好", isLast: false) == "你好")
-    #expect(autoCJK.knownSeparator == nil)
-    #expect(autoCJK.append("世界", isLast: false) == "")
-    #expect(autoCJK.append("朋友", isLast: true) == "世界朋友")
-
-    var autoLatin = CohereTranscribe2Model.ChunkJoiner(language: "auto")
-    #expect(autoLatin.append("hello", isLast: false) == "hello")
-    #expect(autoLatin.append("big", isLast: false) == "")
-    #expect(autoLatin.append("world", isLast: true) == " big world")
-
-    #expect(CohereTranscribe2Model.scriptBalance("你好世界 a") > 0)
-    #expect(CohereTranscribe2Model.scriptBalance("hello 你") < 0)
-
-    #expect(cohere2TranscriptDelta(from: "", to: "hello") == "hello")
-    #expect(cohere2TranscriptDelta(from: "hello", to: "hello") == nil)
-    #expect(cohere2TranscriptDelta(from: "hello", to: "hello\u{FFFD}") == nil)
-    #expect(cohere2TranscriptDelta(from: "hello", to: "hello\u{FFFD}", complete: true) == "\u{FFFD}")
-    #expect(cohere2TranscriptDelta(from: "hello", to: "hello world") == " world")
-    #expect(cohere2TranscriptDelta(from: "hello", to: "he") == nil)
-    #expect(cohere2TranscriptDelta(from: "hello", to: "hi") == "hi")
-  }
-
-  @Test("CohereTranscribe2WordAligner normalizes text/pieces and aligns CTC and boundary spans")
-  func wordAlignerPrimitives() throws {
-    #expect(CohereTranscribe2WordAligner.normalizeText("Hello, 3.14 World!") == "hello 3.14 world")
-    #expect(CohereTranscribe2WordAligner.normalizeText("你好，世界！", language: "zh") == "你好世界")
-    #expect(CohereTranscribe2WordAligner.normalizePiece("▁Hello,") == "▁hello")
-    #expect(CohereTranscribe2WordAligner.normalizePiece("<0xE4>") == "<0xE4>")
-
-    // 4 frames, 3 classes (labels 0, 1; blank = 2) for sequence [0, 0] (requires at least 3 frames).
-    let logits: [Float] = [
-      5, 0, 0,
-      0, 0, 5,
-      5, 0, 0,
-      0, 0, 5,
-    ]
-    let spans = try CohereTranscribe2WordAligner.ctcSpans(
-      logits: logits, classes: 3, labels: [0, 0], blank: 2)
-    #expect(spans.count == 2)
-    #expect(spans[0].0 == 0 && spans[0].1 == 1)
-    #expect(spans[1].0 == 2 && spans[1].1 == 3)
-
-    #expect(throws: STTError.self) {
-      _ = try CohereTranscribe2WordAligner.ctcSpans(
-        logits: Array(logits.prefix(6)), classes: 3, labels: [0, 0], blank: 2)
-    }
-
-    var startScores = [Double](repeating: -10, count: 30)
-    var endScores = [Double](repeating: -10, count: 30)
-    startScores[2] = 5
-    endScores[10] = 5
-    startScores[12] = 5
-    endScores[20] = 5
-    let placed = try CohereTranscribe2WordAligner.placeBoundaries(
-      startScores: startScores, endScores: endScores, anchors: [(3, 9), (13, 19)], minDuration: 6)
-    #expect(placed.count == 2)
-    #expect(placed[0].0 == 2 && placed[0].1 == 10)
-    #expect(placed[1].0 == 12 && placed[1].1 == 20)
   }
 }
 

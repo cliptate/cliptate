@@ -6,7 +6,6 @@ import os
 @preconcurrency import MLX
 @preconcurrency import MLXAudioCore
 @preconcurrency import MLXAudioTTS
-@preconcurrency import MLXLMCommon
 
 private let logger = Logger(subsystem: "com.cliptate.tts", category: "MLXTTSService")
 
@@ -104,7 +103,7 @@ actor MLXTTSService {
         logger.debug("Model verified: \(String(describing: type(of: modelBox.value)))")
 
         // Prepare reference audio for voice cloning
-        var refAudio: MLXArray?
+        var refAudio: MaterializedArray?
         var refText: String?
         if let audioURL = referenceAudioURL {
             logger.debug("Reference audio URL: \(audioURL)")
@@ -244,7 +243,7 @@ actor MLXTTSService {
         guard let modelBox = currentModel else { throw MLXTTSError.modelNotLoaded }
 
         // Prepare reference audio for voice cloning
-        var refAudio: MLXArray?
+        var refAudio: MaterializedArray?
         var refText: String?
         if let audioURL = referenceAudioURL {
             let isSecurityScoped = audioURL.startAccessingSecurityScopedResource()
@@ -311,7 +310,7 @@ actor MLXTTSService {
         guard let modelBox = currentModel else { throw MLXTTSError.modelNotLoaded }
 
         // Prepare reference audio
-        var refAudio: MLXArray?
+        var refAudio: MaterializedArray?
         var refText: String?
         if let audioURL = referenceAudioURL {
             let isSecurityScoped = audioURL.startAccessingSecurityScopedResource()
@@ -387,9 +386,9 @@ actor MLXTTSService {
     static func resolveOutputSamples(
         using plan: SynthesisPlan,
         sampleRate: Int,
-        refAudio: sending MLXArray? = nil,
-        generateWhole: (sending MLXArray?) async throws -> [Float],
-        generateStreamed: (sending MLXArray?) async throws -> [Float]
+        refAudio: MaterializedArray? = nil,
+        generateWhole: (MaterializedArray?) async throws -> [Float],
+        generateStreamed: (MaterializedArray?) async throws -> [Float]
     ) async throws -> [Float] {
         let samples = if plan.useStreamingOutput {
             try await generateStreamed(refAudio)
@@ -407,7 +406,7 @@ actor MLXTTSService {
         from model: any SpeechGenerationModel,
         text: String,
         voiceDescription: String?,
-        refAudio: sending MLXArray?,
+        refAudio: MaterializedArray?,
         refText: String?,
         language: String?,
         generationParameters: GenerateParameters

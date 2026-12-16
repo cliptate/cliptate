@@ -22,9 +22,8 @@ Regenerate with `python3 scripts/update-dependency-notices.py` after resolving u
 | `keyboardshortcuts` | `2.4.0` | [license](keyboardshortcuts/license) |
 | `launchatlogin-modern` | `1.1.0` | [license](launchatlogin-modern/license) |
 | `leveldb` | `1.22.5` | [LICENSE](leveldb/LICENSE) |
-| `mlx-audio-swift` | `0.1.5` | [LICENSE](mlx-audio-swift/LICENSE) |
-| `mlx-swift` | `0.32.3` | [LICENSE](mlx-swift/LICENSE) |
-| `mlx-swift-lm` | `3.32.3` | [LICENSE](mlx-swift-lm/LICENSE) |
+| `mlx-audio-swift` | `0.2.2` | [LICENSE](mlx-audio-swift/LICENSE) |
+| `mlx-swift` | `0.33.1` | [LICENSE](mlx-swift/LICENSE) |
 | `nanopb` | `2.30910.1` | [LICENSE.txt](nanopb/LICENSE.txt) |
 | `promises` | `2.4.1` | [LICENSE](promises/LICENSE) |
 | `sparkle` | `2.10.0` | [LICENSE](sparkle/LICENSE) |
@@ -33,11 +32,11 @@ Regenerate with `python3 scripts/update-dependency-notices.py` after resolving u
 | `swift-collections` | `1.7.2` | [LICENSE.txt](swift-collections/LICENSE.txt) |
 | `swift-concurrency-extras` | `1.4.1` | [LICENSE](swift-concurrency-extras/LICENSE) |
 | `swift-crypto` | `4.5.2` | [LICENSE.txt](swift-crypto/LICENSE.txt), [NOTICE.txt](swift-crypto/NOTICE.txt) |
-| `swift-huggingface` | `0.13.0` | [LICENSE](swift-huggingface/LICENSE) |
+| `swift-huggingface` | `1.0.2` | [LICENSE](swift-huggingface/LICENSE) |
 | `swift-jinja` | `2.5.1` | [LICENSE](swift-jinja/LICENSE) |
 | `swift-libass` | `1.4.0` | [LICENSE](swift-libass/LICENSE) |
 | `swift-numerics` | `1.1.1` | [LICENSE.txt](swift-numerics/LICENSE.txt) |
-| `swift-syntax` | `603.0.2` | [LICENSE.txt](swift-syntax/LICENSE.txt) |
-| `swift-transformers` | `1.3.5` | [LICENSE](swift-transformers/LICENSE) |
+| `swift-transformers` | `1.4.0` | [LICENSE](swift-transformers/LICENSE) |
 | `xctest-dynamic-overlay` | `1.11.0` | [LICENSE](xctest-dynamic-overlay/LICENSE) |
-| `yyjson` | `0.12.0` | [LICENSE](yyjson/LICENSE) |
+| `yyjson` | `0.13.0` | [LICENSE](yyjson/LICENSE) |
+| `zstd` | `1.6.0` | [COPYING](zstd/COPYING), [LICENSE](zstd/LICENSE) |

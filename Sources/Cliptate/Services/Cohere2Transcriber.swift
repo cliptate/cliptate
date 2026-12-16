@@ -7,33 +7,96 @@ import MLXAudioSTT
 final class Cohere2Transcriber: ChunkTranscriber, @unchecked Sendable {
   typealias Decode = ([Float], String, CohereTranscriptMode, Bool, ((String) -> Void)?) throws ->
     STTOutput
+  private struct ModelBox: @unchecked Sendable {
+    let value: CohereTranscribe2Model
+  }
+
+  private struct Backend: @unchecked Sendable {
+    let sync: Decode
+    let stream:
+      (
+        @Sendable ([Float], String, CohereTranscriptMode, @Sendable @escaping (String) -> Void)
+          async throws -> STTOutput
+      )?
+  }
+
+  private actor StreamGate {
+    private var busy = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func enter() async {
+      while busy {
+        await withCheckedContinuation { waiters.append($0) }
+      }
+      busy = true
+    }
+
+    func exit() {
+      busy = false
+      if !waiters.isEmpty {
+        waiters.removeFirst().resume()
+      }
+    }
+  }
+
   let model: ModelVariant
   private let lock = NSLock()
-  private let load: () async throws -> Decode
-  private var decoder: Decode?
+  private let streamGate = StreamGate()
+  private let load: () async throws -> Backend
+  private var backend: Backend?
   private var loading: Task<Void, Error>?
   private var loadingToken: UInt64 = 0
 
   init(model: ModelVariant, loader: (() async throws -> Decode)? = nil) {
     precondition(model.isCohereTranscribe2Model)
     self.model = model
-    load =
-      loader ?? {
+    if let loader {
+      load = { Backend(sync: try await loader(), stream: nil) }
+    } else {
+      load = {
         let downloads = ModelDownloadManager.shared
         try await downloads.download(model: model) { _ in }
         guard let directory = await downloads.getModelDirectory(for: model) else {
           throw ModelPreparationError.modelNotDownloaded(model)
         }
         let network = try await CohereTranscribe2Model.fromModelDirectory(directory)
-        return { samples, language, mode, timing, emit in
-          try network.transcribe(
-            MLXArray(samples),
-            parameters: STTGenerateParameters(maxTokens: 1024, temperature: 0, language: language),
-            options: .init(
-              transcriptMode: mode == .clean ? .clean : .verbatim, wordTimestamps: timing),
-            emit: emit)
-        }
+        let modelBox = ModelBox(value: network)
+        return Backend(
+          sync: { samples, language, mode, timing, _ in
+            try modelBox.value.generate(
+              audio: MLXArray(samples),
+              generationParameters: STTGenerateParameters(
+                maxTokens: 1024, temperature: 0, language: language),
+              options: .init(
+                transcriptMode: mode == .clean ? .clean : .verbatim, wordTimestamps: timing))
+          },
+          stream: { samples, language, mode, onToken in
+            let parameters = STTGenerateParameters(
+              maxTokens: 1024, temperature: 0, language: language)
+            let options = CohereTranscribe2Options(
+              transcriptMode: mode == .clean ? .clean : .verbatim, wordTimestamps: false)
+            var result: STTOutput?
+            var text = ""
+            for try await event in modelBox.value.generateStream(
+              audio: MLXArray(samples), generationParameters: parameters, options: options)
+            {
+              try Task.checkCancellation()
+              switch event {
+              case .token(let delta):
+                text += delta
+                onToken(delta)
+              case .result(let output):
+                result = output
+              case .info:
+                break
+              }
+            }
+            try Task.checkCancellation()
+            return result ?? STTOutput(text: text, language: language)
+          }
+        )
       }
+    }
   }
 
   func warmUpModelWithProgress(progressHandler: @escaping @Sendable (ModelDownloadProgress) -> Void)
@@ -41,7 +104,7 @@ final class Cohere2Transcriber: ChunkTranscriber, @unchecked Sendable {
   {
     try Task.checkCancellation()
     let task = lock.withLock { () -> Task<Void, Error>? in
-      if decoder != nil { return nil }
+      if backend != nil { return nil }
       if let loading { return loading }
       loadingToken &+= 1
       let token = loadingToken
@@ -51,7 +114,7 @@ final class Cohere2Transcriber: ChunkTranscriber, @unchecked Sendable {
           try self.lock.withLock {
             try Task.checkCancellation()
             guard self.loadingToken == token else { throw CancellationError() }
-            self.decoder = loaded
+            self.backend = loaded
             self.loading = nil
           }
         } catch {
@@ -79,7 +142,7 @@ final class Cohere2Transcriber: ChunkTranscriber, @unchecked Sendable {
       loadingToken &+= 1
       loading?.cancel()
       loading = nil
-      decoder = nil
+      backend = nil
     }
   }
 
@@ -96,8 +159,38 @@ final class Cohere2Transcriber: ChunkTranscriber, @unchecked Sendable {
     }
     return try lock.withLock {
       try Task.checkCancellation()
-      guard let decoder else { throw ModelPreparationError.modelNotDownloaded(model) }
-      let result = try decoder(samples, language.rawValue, mode, timing, emit)
+      guard let backend else { throw ModelPreparationError.modelNotDownloaded(model) }
+      let result = try backend.sync(samples, language.rawValue, mode, timing, emit)
+      try Task.checkCancellation()
+      return result
+    }
+  }
+
+  func decodeStream(
+    _ samples: [Float], language: Language, mode: CohereTranscriptMode,
+    onToken: @Sendable @escaping (String) -> Void
+  ) async throws -> STTOutput {
+    try Task.checkCancellation()
+    guard model.supportedLanguages.contains(language) else {
+      throw STTError.invalidInput(language.rawValue)
+    }
+    guard samples.count >= 160, samples.contains(where: { $0 != 0 }) else {
+      return STTOutput(text: "")
+    }
+    let snapshot = try lock.withLock { () -> Backend in
+      try Task.checkCancellation()
+      guard let backend else { throw ModelPreparationError.modelNotDownloaded(model) }
+      return backend
+    }
+    if let stream = snapshot.stream {
+      await streamGate.enter()
+      defer { Task { await streamGate.exit() } }
+      return try await stream(samples, language.rawValue, mode, onToken)
+    }
+    return try lock.withLock {
+      try Task.checkCancellation()
+      guard let active = self.backend else { throw ModelPreparationError.modelNotDownloaded(model) }
+      let result = try active.sync(samples, language.rawValue, mode, false) { onToken($0) }
       try Task.checkCancellation()
       return result
     }

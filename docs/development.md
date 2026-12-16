@@ -236,7 +236,7 @@ is a text model, while transcription uses repositories such as
 
 ### Whisper transcription
 
-The existing MLX Audio Swift 0.1.5 dependency supplies Whisper; no separate
+The pinned MLX Audio Swift 0.2.2 dependency supplies Whisper; no separate
 WhisperKit dependency is needed. The catalog exposes multilingual Tiny, Base,
 Small, Medium, Large v3, and Large v3 Turbo, with Turbo recommended when switching
 to Whisper. Existing ASR selections remain unchanged. Whisper uses the same
@@ -279,7 +279,7 @@ RUN_WHISPER_MODEL_TESTS=1 WHISPER_TEST_AUDIO_PATH=/tmp/cliptate-whisper-smoke.ai
 
 ### Nemotron transcription
 
-MLX Audio Swift 0.1.5 also supplies NVIDIA Nemotron ASR. Select **Nemotron ASR**
+MLX Audio Swift 0.2.2 also supplies NVIDIA Nemotron ASR. Select **Nemotron ASR**
 in the model picker for AI Cut and Voice To Text. The recommended checkpoint is
 `mlx-community/nemotron-3.5-asr-streaming-0.6b-8bit` (~756 MB); the catalog also
 offers the 3.5 bf16 checkpoint (~1.28 GB) and the older English-only 8-bit
@@ -400,7 +400,7 @@ some document obsolete model expectations. See the
 The root `Package.resolved` is checked in for reproducible dependency selection.
 When updating a dependency, update `Package.swift`, resolve the graph, run
 `python3 scripts/update-dependency-notices.py`, and run the builds and tests.
-MLX Audio Swift 0.1.5, MLX Swift 0.32.3, and MLX Swift LM 3.32.3 are pinned to
+MLX Audio Swift 0.2.2 and MLX Swift 0.33.1 are pinned to
 exact versions for compatibility; update that inference graph as a unit.
 SwiftAssRenderer uses Combine Schedulers 1.2.0 and XCTest Dynamic Overlay 1.11.0;
 these remain pinned to keep IssueReporting package identities compatible across
@@ -508,13 +508,12 @@ The app uses a single module with Models, Services, Views, and Utilities boundar
 
 ### Cohere Transcribe 2
 
-The app adapts the [MLX Audio Swift v0.2.2 implementation](https://github.com/Neywa-Labs/mlx-audio-swift/tree/ea001a1087a813abd1d73d7267fb9f807bddb319/Sources/MLXAudioSTT/Models/CohereTranscribe2)
-and its shared tokenizer helper under `Sources/Cliptate/Services/CohereTranscribe2`.
-The upstream [MIT license](legal/dependencies/mlx-audio-swift/LICENSE) matches the pinned dependency.
-The port uses the existing MLXLMCommon attention, cache, sampling and quantization APIs,
-Cliptate's 16 kHz audio conversion and snapshot downloads, and the synchronous decoder's
-token callback. The other engines retain their locked dependencies. Revisit this port
-when the full MLX graph can move to a release supporting Cohere 2.
+[MLX Audio Swift v0.2.2](https://github.com/Neywa-Labs/mlx-audio-swift/tree/v0.2.2/Sources/MLXAudioSTT/Models/CohereTranscribe2)
+supplies `CohereTranscribe2Model` directly via `MLXAudioSTT`.
+`Cohere2Transcriber` wraps `CohereTranscribe2Model.fromModelDirectory(_:)`,
+Cliptate's 16 kHz audio conversion and snapshot downloads, synchronous word-timed
+generation (`generate(audio:generationParameters:options:)`), and async token streaming
+(`generateStream(audio:generationParameters:options:)`).
 
 Select the 8-bit Nano model for live dictation or 8-bit 2B for files in Models.
 Both workflows share the selected model. A session captures its own clean or verbatim

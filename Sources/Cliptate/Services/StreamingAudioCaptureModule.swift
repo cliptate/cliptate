@@ -453,14 +453,23 @@ final class StreamingAudioCaptureModule {
         case preview(String)
         case completed(String?)
       }
+      final class PreviewAccumulator: @unchecked Sendable {
+        private let lock = NSLock()
+        private var text = ""
+        func append(_ delta: String) -> String {
+          lock.withLock {
+            text += delta
+            return text
+          }
+        }
+      }
       let (stream, continuation) = AsyncStream<CohereStreamUpdate>.makeStream(bufferingPolicy: .bufferingNewest(1))
       let task = Task.detached {
         defer { continuation.finish() }
-        var preview = ""
+        let preview = PreviewAccumulator()
         do {
-          let output = try session.engine.decode(window.samples, language: lang, mode: session.mode, timing: false) {
-            preview += $0
-            continuation.yield(.preview(preview))
+          let output = try await session.engine.decodeStream(window.samples, language: lang, mode: session.mode) { delta in
+            continuation.yield(.preview(preview.append(delta)))
           }
           continuation.yield(.completed(output.text))
         } catch {
@@ -655,13 +664,30 @@ final class StreamingAudioCaptureModule {
       switch currentLanguage {
       case .chinese, .japanese:
         return base + addition
-      case .auto where CohereTranscribe2Model.scriptBalance(String(base.suffix(12)) + addition) > 0:
+      case .auto where Self.cjkScriptBalance(String(base.suffix(12)) + addition) > 0:
         return base + addition
       default:
         break
       }
     }
     return base + " " + addition
+  }
+
+  private static func cjkScriptBalance(_ text: String) -> Int {
+    let ranges: [ClosedRange<UInt32>] = [
+      0x4E00 ... 0x9FFF, 0x3400 ... 0x4DBF, 0x20000 ... 0x2A6DF, 0x2A700 ... 0x2B73F,
+      0x2B740 ... 0x2B81F, 0x2B820 ... 0x2CEAF, 0xF900 ... 0xFAFF, 0x2F800 ... 0x2FA1F,
+      0x3040 ... 0x309F, 0x30A0 ... 0x30FF, 0x31F0 ... 0x31FF, 0xFF66 ... 0xFF9F,
+    ]
+    return text.unicodeScalars.reduce(0) { balance, scalar in
+      switch scalar.properties.generalCategory {
+      case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter:
+        let isCJK = ranges.contains { $0.contains(scalar.value) }
+        return balance + (isCJK ? 1 : -1)
+      default:
+        return balance
+      }
+    }
   }
 
   private static func maxSpeechWindowSamples(for configuration: Configuration) -> Int {
