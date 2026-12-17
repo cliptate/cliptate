@@ -7,36 +7,59 @@ import Testing
 @MainActor
 struct MicIndicatorVisibilityTests {
   @Test("A failed dictation indicator disappears after one second without an extra dismissal delay")
-  func warningExpiresAfterOneSecond() async throws {
-    let overlay = MicIndicatorOverlay(configuration: AppConfiguration())
+  func warningExpiresAfterOneSecond() {
+    let scheduler = FakeOverlayScheduler()
+    let overlay = MicIndicatorOverlay(
+      configuration: AppConfiguration(),
+      scheduleAfter: scheduler.schedule
+    )
     defer { overlay.stopTracking() }
     overlay.showInputWarning("No text recognized")
     #expect(overlay.testPanelIsVisible)
-    try await Task.sleep(for: .milliseconds(1150))
+    #expect(scheduler.scheduledDelays == [1.0])
+    scheduler.advance(by: 0.99)
+    #expect(overlay.testPanelIsVisible)
+    #expect(overlay.testIsActive)
+    scheduler.advance(by: 0.01)
     #expect(!overlay.testPanelIsVisible)
     #expect(!overlay.testIsActive)
     #expect(overlay.testInputWarning == nil)
+    #expect(scheduler.scheduledDelays == [1.0])
   }
 
   @Test("Repeated error notifications do not extend the one-second display limit")
-  func repeatedWarningKeepsOriginalDeadline() async throws {
-    let overlay = MicIndicatorOverlay(configuration: AppConfiguration())
+  func repeatedWarningKeepsOriginalDeadline() {
+    let scheduler = FakeOverlayScheduler()
+    let overlay = MicIndicatorOverlay(
+      configuration: AppConfiguration(),
+      scheduleAfter: scheduler.schedule
+    )
     defer { overlay.stopTracking() }
     overlay.showInputWarning("No text recognized")
-    try await Task.sleep(for: .milliseconds(400))
+    scheduler.advance(by: 0.4)
+    #expect(overlay.testPanelIsVisible)
+    #expect(overlay.testIsActive)
     overlay.showInputWarning("No text recognized")
-    try await Task.sleep(for: .milliseconds(750))
+    #expect(scheduler.scheduledDelays == [1.0])
+    scheduler.advance(by: 0.59)
+    #expect(overlay.testPanelIsVisible)
+    #expect(overlay.testIsActive)
+    scheduler.advance(by: 0.01)
     #expect(!overlay.testPanelIsVisible)
     #expect(!overlay.testIsActive)
   }
 
   @Test("The one-second error timeout cannot dismiss a newer dictation")
-  func warningTimeoutPreservesNextSession() async throws {
-    let overlay = MicIndicatorOverlay(configuration: AppConfiguration())
+  func warningTimeoutPreservesNextSession() {
+    let scheduler = FakeOverlayScheduler()
+    let overlay = MicIndicatorOverlay(
+      configuration: AppConfiguration(),
+      scheduleAfter: scheduler.schedule
+    )
     defer { overlay.stopTracking() }
     overlay.showInputWarning("No text recognized")
     overlay.startTracking()
-    try await Task.sleep(for: .milliseconds(1150))
+    scheduler.advance(by: 1.0)
     #expect(overlay.testPanelIsVisible)
     #expect(overlay.testIsActive)
     #expect(overlay.testOverlayStatus == .listening)
@@ -73,5 +96,49 @@ struct MicIndicatorVisibilityTests {
     var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     object["micIndicatorEnabled"] = false
     return try JSONSerialization.data(withJSONObject: object)
+  }
+}
+
+@MainActor
+private final class FakeOverlayScheduler {
+  private struct Entry {
+    let sequence: Int
+    let deadline: TimeInterval
+    let action: @MainActor @Sendable () -> Void
+  }
+
+  private var now: TimeInterval = 0
+  private var nextSequence = 0
+  private var pending: [Entry] = []
+  private(set) var scheduledDelays: [TimeInterval] = []
+
+  var schedule: MicIndicatorOverlay.DelayScheduler {
+    { [weak self] delay, action in
+      self?.enqueue(delay: delay, action: action)
+    }
+  }
+
+  private func enqueue(delay: TimeInterval, action: @escaping @MainActor @Sendable () -> Void) {
+    scheduledDelays.append(delay)
+    nextSequence += 1
+    pending.append(Entry(sequence: nextSequence, deadline: now + delay, action: action))
+  }
+
+  func advance(by seconds: TimeInterval) {
+    now += seconds
+    while true {
+      let due = pending
+        .enumerated()
+        .filter { $0.element.deadline <= now + 1e-9 }
+        .min { lhs, rhs in
+          if lhs.element.deadline != rhs.element.deadline {
+            return lhs.element.deadline < rhs.element.deadline
+          }
+          return lhs.element.sequence < rhs.element.sequence
+        }
+      guard let due else { break }
+      pending.remove(at: due.offset)
+      due.element.action()
+    }
   }
 }

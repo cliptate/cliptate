@@ -104,10 +104,21 @@ final class MicIndicatorOverlay {
     /// When true, `updateTranscript` is a no-op — the transcript region will not expand.
     private var isTranscriptFrozen = false
 
-    private let configuration: AppConfiguration
+    typealias DelayScheduler = @MainActor (TimeInterval, @escaping @MainActor @Sendable () -> Void) -> Void
 
-    init(configuration: AppConfiguration? = nil) {
+    private let configuration: AppConfiguration
+    private let scheduleAfter: DelayScheduler
+
+    init(
+        configuration: AppConfiguration? = nil,
+        scheduleAfter: @escaping DelayScheduler = { delay, action in
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                MainActor.assumeIsolated(action)
+            }
+        }
+    ) {
         self.configuration = configuration ?? .shared
+        self.scheduleAfter = scheduleAfter
     }
 
     func startTracking() {
@@ -234,7 +245,7 @@ final class MicIndicatorOverlay {
         viewModel.hasEnteredProcessing = false
         dismissGeneration &+= 1
         let generation = dismissGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+        scheduleAfter(1.0) { [weak self] in
             guard let self, self.dismissGeneration == generation else { return }
             self.stopTracking()
         }
@@ -257,11 +268,9 @@ final class MicIndicatorOverlay {
         // Cancel any pending dismiss, then dismiss after the hint has been shown.
         dismissGeneration &+= 1
         let generation = dismissGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self, self.dismissGeneration == generation else { return }
-                self.performDismiss()
-            }
+        scheduleAfter(1.6) { [weak self] in
+            guard let self, self.dismissGeneration == generation else { return }
+            self.performDismiss()
         }
     }
 
@@ -286,10 +295,8 @@ final class MicIndicatorOverlay {
         recalculatePanelHeight(immediatePositioning: true)
         dismissGeneration &+= 1
         let generation = dismissGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.completeScheduledDismiss(generation: generation)
-            }
+        scheduleAfter(0.5) { [weak self] in
+            self?.completeScheduledDismiss(generation: generation)
         }
     }
 
